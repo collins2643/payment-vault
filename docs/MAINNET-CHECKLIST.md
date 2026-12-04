@@ -23,32 +23,39 @@ Scope: moving the x402 Express server and Soroban Payment Vault from testnet to 
 ## 4. Assets and addresses
 - [ ] Mainnet USDC SAC: `CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75` (Circle issuer `GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN`). Never the testnet `CBIELTK6…`.
 - [ ] Withdrawal destination wallet has a USDC trustline, and the issuer starts with `GA5ZSEJY`.
-- [ ] `STELLAR_PAY_TO` = vault `C…` address; startup check confirms a contract exists there and it isn't the USDC contract itself.
+- [ ] `PAY_TO` = vault `C…` address (or a `G…` wallet); startup check confirms a contract exists there (or the wallet has a Circle USDC trustline) and it isn't the USDC contract itself. Paying a `C…` vault on mainnet also requires `ALLOW_UNAUDITED_VAULT=yes` until the audit is done.
 - [ ] Double-check every address by pasting it into a block explorer (stellar.expert) rather than retyping.
 
 ## 5. Facilitator
-- [ ] Pick a facilitator that lists `exact` / `stellar:pubnet` in its `/supported` response (the public `x402.org/facilitator` is testnet-only).
-- [ ] API key (if required) stored as a host secret, not in the repo.
+- [ ] Pick a facilitator that lists `exact` / `stellar:pubnet` in its `/supported` response (the public `x402.org/facilitator` is testnet-only). Default: Built on Stellar / OpenZeppelin, `https://channels.openzeppelin.com/x402`. The server checks `/supported` at startup and refuses to run if mainnet isn't listed.
+- [ ] API key from https://channels.openzeppelin.com/gen stored as the host secret `FACILITATOR_API_KEY`, not in the repo.
 - [ ] Confirm it sponsors fees (`areFeesSponsored: true`) or budget for payer fees.
 - [ ] Understand its limits: max fee cap, rate limits, uptime/SLA, settlement latency.
 
 ## 6. Server configuration
 - [ ] `.env` on the host:
-  - `STELLAR_NETWORK=stellar:pubnet`
-  - `STELLAR_PAY_TO=<vault C… address>`
-  - `FACILITATOR_URL=<mainnet facilitator>`
+  - `STELLAR_NETWORK=mainnet` (also accepts `pubnet` / `stellar:pubnet`)
+  - `PAY_TO=<wallet G… or vault C… address>`
+  - `FACILITATOR_URL=https://channels.openzeppelin.com/x402` (default on mainnet)
+  - `FACILITATOR_API_KEY=<key>`
+  - `PRICE_UNITS=<raw units>`; startup refuses prices above `MAX_PRICE_UNITS` (default 1 USDC)
   - Mainnet IDs for any other enabled chain (`eip155:8453`, `solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp`, `algorand:wGHE2Pwdvd7S12BL5FaOP20EGYesN73k`), or leave their `*_PAY_TO` blank to disable them.
 - [ ] Prices reviewed in real dollars (Stellar USDC has 7 decimals: `$0.001` = 10000 units).
-- [ ] All `@x402/*` packages pinned to the same version (currently 2.27.0); lockfile committed.
+- [ ] Wheat-cent API prices (`COIN_PRICE_MELT`, `COIN_PRICE_BULK`, `COIN_PRICE_KEYDATES`, `COIN_PRICE_SCENARIO`) reviewed too; the `MAX_PRICE_UNITS` startup check only covers `PRICE_UNITS`.
+- [ ] Railway volume attached to the x402 server at `/data` and `AUDIT_DB_PATH=/data/payment-audit.sqlite` set; the server refuses to start on Railway without it. One replica only.
+- [ ] `DEMO_PAYER_SECRET` **not** set (the demo button is disabled on mainnet regardless).
+- [ ] If using the self-hosted facilitator: `FACILITATOR_SECRET` set to a funded mainnet XLM account and `FACILITATOR_API_KEY` set on both services; `MAX_FEE_STROOPS` reviewed.
+- [ ] Railway `restartPolicyType` is `ALWAYS` (from `x402/railway*.json`), so transient crashes recover; config mistakes still exit at startup and show in deploy logs.
+- [ ] All `@x402/*` packages pinned to the same version (currently 2.30.0, required for Stellar protocol 30); lockfile committed.
 - [ ] HTTPS only, behind a proxy with request logging; `PORT` taken from the host.
 - [ ] Handlers idempotent: settlement runs after a successful (<400) response, so failed settlements must not double-deliver or double-charge.
 
 ## 7. Monitoring and operations
-- [ ] Log every `PAYMENT-RESPONSE` transaction hash with the request ID.
+- [ ] Log every `PAYMENT-RESPONSE` transaction hash with the request ID. (The private audit log records request ID → settlement; the server also prints a `[paid] … tx=…` line with a stellar.expert link. Export with `npm run audit:export`.)
 - [ ] Alert on 402 error spikes, facilitator errors, and settlement failures.
 - [ ] Daily reconciliation: sum of settled payments vs. vault USDC `balance()`.
 - [ ] Withdrawal schedule set (e.g. weekly `withdraw_all` to the owner/treasury wallet) to limit funds held in the contract.
-- [ ] Incident plan: how to pause (disable `STELLAR_PAY_TO`/stop server) and move funds out if a bug is found.
+- [ ] Incident plan: how to pause (stop the server or switch `PAY_TO` to a wallet you control) and move funds out if a bug is found.
 
 ## 8. Go-live
 - [ ] Single real payment at the lowest price; verify it on stellar.expert and in the vault balance.
