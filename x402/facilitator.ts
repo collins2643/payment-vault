@@ -22,6 +22,7 @@ import { Keypair } from "@stellar/stellar-sdk";
 import { x402Facilitator } from "@x402/core/facilitator";
 import { ExactStellarScheme } from "@x402/stellar/exact/facilitator";
 import { createEd25519Signer } from "@x402/stellar";
+import { fetchTransient, withRetry } from "./startup.ts";
 
 const MAINNET = process.env.STELLAR_NETWORK === "mainnet";
 const NETWORK = MAINNET ? "stellar:pubnet" : "stellar:testnet";
@@ -33,11 +34,15 @@ let secret = process.env.FACILITATOR_SECRET;
 if (!secret) {
   if (MAINNET) throw new Error("Set FACILITATOR_SECRET to a funded mainnet account for mainnet");
   // Testnet convenience: throwaway signer funded by Friendbot. It changes on every restart.
+  // Friendbot is often rate-limited, so retry with backoff. Set FACILITATOR_SECRET to skip this.
   const k = Keypair.random();
-  const r = await fetch(`https://friendbot.stellar.org?addr=${k.publicKey()}`);
-  if (!r.ok) throw new Error(`Friendbot failed: ${r.status}`);
+  await withRetry("Friendbot funding", async () => {
+    const r = await fetchTransient(`https://friendbot.stellar.org?addr=${k.publicKey()}`);
+    if (!r.ok) throw new Error(`Friendbot failed: ${r.status}`);
+  });
   secret = k.secret();
-  console.log("No FACILITATOR_SECRET set; using a throwaway Friendbot-funded Testnet signer.");
+  console.warn("No FACILITATOR_SECRET set; using a throwaway Friendbot-funded Testnet signer. "
+    + "Set FACILITATOR_SECRET so restarts do not depend on Friendbot.");
 }
 if (MAINNET && !API_KEY) {
   throw new Error("Set FACILITATOR_API_KEY on mainnet so strangers cannot spend your XLM on fees");
