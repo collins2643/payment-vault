@@ -41,16 +41,21 @@ Scope: moving the x402 Express server and Soroban Payment Vault from testnet to 
   - `PRICE_UNITS=<raw units>`; startup refuses prices above `MAX_PRICE_UNITS` (default 1 USDC)
   - Mainnet IDs for any other enabled chain (`eip155:8453`, `solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp`, `algorand:wGHE2Pwdvd7S12BL5FaOP20EGYesN73k`), or leave their `*_PAY_TO` blank to disable them.
 - [ ] Prices reviewed in real dollars (Stellar USDC has 7 decimals: `$0.001` = 10000 units).
-- [ ] All `@x402/*` packages pinned to the same version (currently 2.27.0); lockfile committed.
+- [ ] Wheat-cent API prices (`COIN_PRICE_MELT`, `COIN_PRICE_BULK`, `COIN_PRICE_KEYDATES`, `COIN_PRICE_SCENARIO`) reviewed too; the `MAX_PRICE_UNITS` startup check only covers `PRICE_UNITS`.
+- [ ] Railway volume attached to the x402 server at `/data` and `AUDIT_DB_PATH=/data/payment-audit.sqlite` set; the server refuses to start on Railway without it. One replica only.
+- [ ] `DEMO_PAYER_SECRET` **not** set (the demo button is disabled on mainnet regardless).
+- [ ] If using the self-hosted facilitator: `FACILITATOR_SECRET` set to a funded mainnet XLM account and `FACILITATOR_API_KEY` set on both services; `MAX_FEE_STROOPS` reviewed.
+- [ ] Railway `restartPolicyType` is `ALWAYS` (from `x402/railway*.json`), so transient crashes recover; config mistakes still exit at startup and show in deploy logs.
+- [ ] All `@x402/*` packages pinned to the same version (currently 2.30.0, required for Stellar protocol 30); lockfile committed.
 - [ ] HTTPS only, behind a proxy with request logging; `PORT` taken from the host.
 - [ ] Handlers idempotent: settlement runs after a successful (<400) response, so failed settlements must not double-deliver or double-charge.
 
 ## 7. Monitoring and operations
-- [ ] Log every `PAYMENT-RESPONSE` transaction hash with the request ID. (The x402 server prints a `[paid] … tx=…` line with a stellar.expert link for each settlement.)
+- [ ] Log every `PAYMENT-RESPONSE` transaction hash with the request ID. (The private audit log records request ID → settlement; the server also prints a `[paid] … tx=…` line with a stellar.expert link. Export with `npm run audit:export`.)
 - [ ] Alert on 402 error spikes, facilitator errors, and settlement failures.
 - [ ] Daily reconciliation: sum of settled payments vs. vault USDC `balance()`.
 - [ ] Withdrawal schedule set (e.g. weekly `withdraw_all` to the owner/treasury wallet) to limit funds held in the contract.
-- [ ] Incident plan: how to pause (disable `STELLAR_PAY_TO`/stop server) and move funds out if a bug is found.
+- [ ] Incident plan: how to pause (stop the server or switch `PAY_TO` to a wallet you control) and move funds out if a bug is found.
 
 ## 8. Go-live
 - [ ] Single real payment at the lowest price; verify it on stellar.expert and in the vault balance.

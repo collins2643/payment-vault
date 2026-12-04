@@ -2,6 +2,8 @@
 
 A simple contract that can receive tokens (like USDC) and lets only the owner move them out.
 
+**Live Testnet demo:** https://x402payment-vault-x402-payment-facilitator.up.railway.app (press "Pay 0.001 USDC" to watch a payment settle into the vault). Evidence and transaction links: [docs/EVIDENCE.md](docs/EVIDENCE.md).
+
 ## Functions
 - `__constructor(owner, allowed_tokens)`: runs once at deploy. Rejects the vault's own address as owner (`InvalidOwner`).
 - `owner()`: shows who owns the vault
@@ -40,11 +42,11 @@ stellar contract deploy --wasm target/wasm32v1-none/release/payment_vault.wasm \
 Use the printed C... address as x402 `payTo`. Before the first x402 payment, send the vault a tiny amount of USDC (e.g. 0.0001): a vault that has never held USDC rejects its first payment with `fee_exceeds_maximum`, whichever facilitator you use.
 
 ### Facilitator fee limit
-A USDC payment into the vault costs about 140,000 stroops (0.014 XLM) in network fees, versus about 24,000 to a regular `G...` wallet, because it writes contract storage. The public `x402.org` facilitator caps fees at 50,000 stroops, so it rejects vault payments with `fee_exceeds_maximum` even after the vault already holds USDC (observed on Testnet, 2026-10-09). Use the self-hosted facilitator instead:
+A USDC payment into the vault costs about 140,000 to 340,000 stroops (0.014 to 0.034 XLM) in network fees (the estimate rose to ~334,000 on Testnet by 2026-10-19), versus about 24,000 to a regular `G...` wallet, because it writes contract storage. The public `x402.org` facilitator caps fees at 50,000 stroops, so it rejects vault payments with `fee_exceeds_maximum` even after the vault already holds USDC (observed on Testnet, 2026-10-09). Use the self-hosted facilitator instead:
 
 ```
 cd x402 && npm install
-npm run facilitator                                   # terminal 1: :4022, testnet, throwaway fee payer
+npm run facilitator                                   # terminal 1: :4022, testnet, throwaway fee payer, 1,000,000-stroop ceiling
 FACILITATOR_URL=http://localhost:4022 npm start       # terminal 2: :4021, payTo = vault
 cd ../demo && PAYER_SECRET=... node pay.mjs 1         # terminal 3
 node balance.mjs                                      # vault USDC balance went up by 10000 units
@@ -60,6 +62,12 @@ stellar contract invoke --id <vault C...> --source <owner-key> --network testnet
   withdraw_all --token <USDC contract C...> --to <your G... address>
 ```
 
+## Request-to-payment audit
+
+The x402 server now writes request IDs, settlement attempts/results, and final HTTP status to a private SQLite audit database. It does not store payment headers or signing secrets. Railway deployment requires a volume mounted at `/data` and `AUDIT_DB_PATH=/data/payment-audit.sqlite`; otherwise startup intentionally fails. Use Node >=22.13.
+
+See [the audit operations guide](docs/PAYMENT-AUDIT.md) for setup, private exports by transaction hash, backup/retention requirements, failure handling, and integration with the open reviewer-demo PR. This adds evidence for future requests, not missing logs for historical payments.
+
 Not audited. Test on testnet before using real money, and keep the owner key safe: losing it locks the funds.
 
 ## Repository layout
@@ -68,11 +76,14 @@ Not audited. Test on testnet before using real money, and keep the owner key saf
 - `payment_vault.wasm` — Testnet build of the contract
 - `x402/` — x402 server config that sends Stellar payments to the vault (`payTo` = vault `C...`, `asset` = USDC SAC). Run: `cd x402 && cp .env.example .env && npm install && npm start` (defaults to testnet)
 - `express-server/` — multi-network x402 Express server (EVM, Solana, Algorand, Stellar). Run: `cd express-server && cp .env.example .env && npm install && npm start`
+- `x402/coins/` — paid wheat cent valuation API (`/coins/melt`, `/coins/bulk`, `/coins/keydates`, `/coins/scenario`; free catalog at `/coins`). See `x402/coins/README.md`.
 - `demo/setup-trustline.mjs` — one-time payer setup: Friendbot funding, Circle Testnet USDC trustline (`GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5`), and verification of an active 0-balance trustline. Run before `pay.mjs`: `cd demo && npm install && PAYER_SECRET=$(stellar keys show demo-payer) node setup-trustline.mjs` (omit `PAYER_SECRET` to generate a new account). Then fund the payer from Circle's Testnet faucet.
 - `x402/facilitator.ts` — self-hosted x402 facilitator (verify + settle) with a configurable fee ceiling for vault payments. Run: `cd x402 && npm run facilitator`
 - `demo/balance.mjs` — read-only check of the vault's USDC balance and owner. Run: `cd demo && node balance.mjs [vault C...]`
 - `demo/pay.mjs` — paying x402 client for the Testnet demo. Run: `cd demo && npm install && PAYER_SECRET=$(stellar keys show demo-payer) node pay.mjs 3` (secret comes from the environment only)
 - `docs/MAINNET-CHECKLIST.md` — steps before accepting real payments
+### Reviewer demo page
+`GET /` serves a one-page demo: live vault balance and owner (read from Stellar RPC), recent settlements and on-chain evidence with stellar.expert links, and a **Pay 0.001 USDC** button. The button calls `POST /api/demo-pay`, which pays the server's own `/weather` route from `DEMO_PAYER_SECRET`, a separate low-balance Testnet wallet, and returns the HTTP status, settlement transaction and vault balance before and after. It is disabled on Mainnet and when `DEMO_PAYER_SECRET` is unset, and is capped at `DEMO_MAX_PER_HOUR` (20) overall and `DEMO_MAX_PER_IP_PER_HOUR` (3) per visitor. `GET /api/status` returns the same data as JSON. Never use the vault owner key as the demo payer.
 
 ## Going live on Mainnet
 

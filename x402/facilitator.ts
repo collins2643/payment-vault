@@ -11,7 +11,7 @@
 // Settings (environment):
 //   FACILITATOR_SECRET     S... key that pays settlement fees. Required on mainnet. Never commit it.
 //   STELLAR_NETWORK        testnet (default) or mainnet
-//   MAX_FEE_STROOPS        fee ceiling per settlement (default 300000 = 0.03 XLM)
+//   MAX_FEE_STROOPS        fee ceiling per settlement (default 1000000 = 0.1 XLM; a vault payment cost ~334000 on Testnet in Oct 2026)
 //   FACILITATOR_API_KEY    if set, /verify and /settle require "Authorization: Bearer <key>".
 //                          Set it whenever this is reachable from the internet; otherwise anyone
 //                          can make you pay their fees. server.ts already sends this header.
@@ -22,10 +22,11 @@ import { Keypair } from "@stellar/stellar-sdk";
 import { x402Facilitator } from "@x402/core/facilitator";
 import { ExactStellarScheme } from "@x402/stellar/exact/facilitator";
 import { createEd25519Signer } from "@x402/stellar";
+import { fetchTransient, withRetry } from "./startup.ts";
 
 const MAINNET = process.env.STELLAR_NETWORK === "mainnet";
 const NETWORK = MAINNET ? "stellar:pubnet" : "stellar:testnet";
-const MAX_FEE = Number(process.env.MAX_FEE_STROOPS ?? 300_000);
+const MAX_FEE = Number(process.env.MAX_FEE_STROOPS ?? 1_000_000);
 const API_KEY = process.env.FACILITATOR_API_KEY;
 const PORT = Number(process.env.PORT ?? 4022);
 
@@ -33,11 +34,15 @@ let secret = process.env.FACILITATOR_SECRET;
 if (!secret) {
   if (MAINNET) throw new Error("Set FACILITATOR_SECRET to a funded mainnet account for mainnet");
   // Testnet convenience: throwaway signer funded by Friendbot. It changes on every restart.
+  // Friendbot is often rate-limited, so retry with backoff. Set FACILITATOR_SECRET to skip this.
   const k = Keypair.random();
-  const r = await fetch(`https://friendbot.stellar.org?addr=${k.publicKey()}`);
-  if (!r.ok) throw new Error(`Friendbot failed: ${r.status}`);
+  await withRetry("Friendbot funding", async () => {
+    const r = await fetchTransient(`https://friendbot.stellar.org?addr=${k.publicKey()}`);
+    if (!r.ok) throw new Error(`Friendbot failed: ${r.status}`);
+  });
   secret = k.secret();
-  console.log("No FACILITATOR_SECRET set; using a throwaway Friendbot-funded Testnet signer.");
+  console.warn("No FACILITATOR_SECRET set; using a throwaway Friendbot-funded Testnet signer. "
+    + "Set FACILITATOR_SECRET so restarts do not depend on Friendbot.");
 }
 if (MAINNET && !API_KEY) {
   throw new Error("Set FACILITATOR_API_KEY on mainnet so strangers cannot spend your XLM on fees");
