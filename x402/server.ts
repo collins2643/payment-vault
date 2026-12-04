@@ -6,6 +6,7 @@ import { ExactStellarScheme } from "@x402/stellar/exact/server";
 import { HTTPFacilitatorClient } from "@x402/core/server";
 import { StrKey, rpc } from "@stellar/stellar-sdk";
 import { AuditStore, auditPath } from "./audit-store.ts";
+import { PermanentStartupError, fetchTransient, withRetry } from "./startup.ts";
 import { createPaymentAudit } from "./payment-audit.ts";
 import { registerDemo, type Settlement } from "./demo.ts";
 import { coinPaidRoutes, coinRouter } from "./coins/routes.ts";
@@ -30,23 +31,31 @@ const FACILITATOR_KEY = process.env.FACILITATOR_API_KEY;
 const PRICE_UNITS = process.env.PRICE_UNITS ?? "10000"; // 0.001 USDC (7 decimals)
 
 // ---- Safety checks at startup ---------------------------------------------
+// Configuration mistakes throw PermanentStartupError (exit at once, fail closed). Network trouble
+// reaching Horizon or Soroban RPC is retried with backoff so a brief Stellar outage does not crash us.
 async function checkPayTo() {
-  if (PAY_TO === USDC) throw new Error("PAY_TO cannot be the USDC contract itself");
+  if (PAY_TO === USDC) throw new PermanentStartupError("PAY_TO cannot be the USDC contract itself");
+  if (!FACILITATOR) throw new PermanentStartupError("Set FACILITATOR_URL for mainnet");
   if (StrKey.isValidEd25519PublicKey(PAY_TO)) {
     // Wallet: must exist and hold a USDC trustline, or payments fail.
-    const r = await fetch(`${HORIZON}/accounts/${PAY_TO}`);
-    if (!r.ok) throw new Error(`Wallet ${PAY_TO} does not exist on ${NETWORK}`);
-    const acct: any = await r.json();
-    const ok = acct.balances.some((b: any) => b.asset_code === "USDC" && b.asset_issuer === USDC_ISSUER);
-    if (!ok) throw new Error(`Wallet ${PAY_TO} has no USDC trustline on ${NETWORK}. Add one in your wallet app.`);
+    await withRetry("PAY_TO wallet check", async () => {
+      const r = await fetchTransient(`${HORIZON}/accounts/${PAY_TO}`);
+      if (r.status === 404) throw new PermanentStartupError(`Wallet ${PAY_TO} does not exist on ${NETWORK}`);
+      if (!r.ok) throw new Error(`Horizon returned HTTP ${r.status}`);
+      const acct: any = await r.json();
+      const ok = acct.balances.some((b: any) => b.asset_code === "USDC" && b.asset_issuer === USDC_ISSUER);
+      if (!ok) throw new PermanentStartupError(`Wallet ${PAY_TO} has no USDC trustline on ${NETWORK}. Add one in your wallet app.`);
+    });
   } else if (StrKey.isValidContract(PAY_TO)) {
-    // Contract: something must actually be deployed there.
-    try { await new rpc.Server(RPC_URL).getContractWasmByContractId(PAY_TO); }
-    catch { throw new Error(`No contract deployed at ${PAY_TO} on ${NETWORK}`); }
+    // Contract: something must actually be deployed there. RPC errors are retried; after the
+    // last attempt the process exits and Railway restarts it.
+    await withRetry("PAY_TO contract check", async () => {
+      try { await new rpc.Server(RPC_URL).getContractWasmByContractId(PAY_TO); }
+      catch (e) { throw new Error(`No contract found at ${PAY_TO} on ${NETWORK} (${(e as Error).message})`); }
+    });
   } else {
-    throw new Error(`Bad PAY_TO address: "${PAY_TO}" (use a G... wallet or C... contract; M... is not supported)`);
+    throw new PermanentStartupError(`Bad PAY_TO address: "${PAY_TO}" (use a G... wallet or C... contract; M... is not supported)`);
   }
-  if (!FACILITATOR) throw new Error("Set FACILITATOR_URL for mainnet");
 }
 
 // ---- Server ---------------------------------------------------------------
