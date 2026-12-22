@@ -88,7 +88,7 @@
       <dl>
         <dt>Vault</dt><dd id="vault">…</dd>
         <dt>Owner</dt><dd id="owner">…</dd>
-        <dt>Asset</dt><dd>USDC (Circle Testnet)</dd>
+        <dt>Asset</dt><dd id="asset">USDC (Circle Testnet)</dd>
         <dt>Price</dt><dd id="price">…</dd>
       </dl>
     </div>
@@ -129,7 +129,7 @@
   </section>
 
   <footer>
-    Testnet only; the contract has not been audited yet. Source: <a href="https://github.com/collins2643/payment-vault">github.com/collins2643/payment-vault</a>
+    <span id="netnote">Testnet only; the contract has not been audited yet.</span> Source: <a href="https://github.com/collins2643/payment-vault">github.com/collins2643/payment-vault</a>
   </footer>
 </div>
 
@@ -141,7 +141,7 @@ const short = (s) => s ? s.slice(0, 6) + "…" + s.slice(-6) : "—";
 const link = (path, text) => `<a href="${explorer}/${path}" target="_blank" rel="noopener">${text}</a>`;
 
 function render(s) {
-  if (s.network.includes("pubnet")) { explorer = "https://stellar.expert/explorer/public"; $("net").textContent = "Stellar Mainnet"; }
+  if (s.network.includes("pubnet")) { explorer = "https://stellar.expert/explorer/public"; $("net").textContent = "Stellar Mainnet"; $("asset").textContent = "USDC (Circle, Mainnet)"; $("netnote").textContent = "Mainnet. The contract has not been audited; use at your own risk."; }
   $("balance").innerHTML = `${fmt(s.balanceUnits)}<small>USDC</small>`;
   $("vault").innerHTML = link(`contract/${s.vault}`, short(s.vault));
   $("owner").innerHTML = s.owner ? link(`account/${s.owner}`, short(s.owner)) : "—";
