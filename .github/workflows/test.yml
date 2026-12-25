@@ -13,3 +13,20 @@ jobs:
           targets: wasm32v1-none
       - uses: Swatinem/rust-cache@v2
       - run: cargo test
+  tokensift:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Lint prompts
+        run: |
+          # tokensift exits 3 when no files match, so skip until prompts exist.
+          if [ -z "$(git ls-files 'prompts/*.md')" ]; then
+            echo "::notice::No prompts/**/*.md files; skipping tokensift."
+            exit 0
+          fi
+          npx --yes tokensift@2.3.0 "prompts/**/*.md" --model gpt-4o --format github
