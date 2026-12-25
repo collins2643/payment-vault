@@ -6,10 +6,10 @@ import { ExactStellarScheme } from "@x402/stellar/exact/server";
 import { HTTPFacilitatorClient } from "@x402/core/server";
 import { StrKey, rpc } from "@stellar/stellar-sdk";
 import { AuditStore, auditPath } from "./audit-store.ts";
-import { PermanentStartupError, fetchTransient, withRetry } from "./startup.ts";
+import { PermanentStartupError, checkPriceUnits, fetchTransient, withRetry } from "./startup.ts";
 import { createPaymentAudit } from "./payment-audit.ts";
 import { registerDemo, type Settlement } from "./demo.ts";
-import { coinPaidRoutes, coinRouter } from "./coins/routes.ts";
+import { coinPaidRoutes, coinPriceSettings, coinRouter } from "./coins/routes.ts";
 
 // ---- Settings --------------------------------------------------------------
 // STELLAR_NETWORK: "testnet" (default) or "mainnet". Also accepts "pubnet",
@@ -44,6 +44,8 @@ const FACILITATOR_KEY = process.env.FACILITATOR_API_KEY?.trim() || undefined;
 const PRICE_UNITS = process.env.PRICE_UNITS ?? "10000"; // 10000 = 0.001 USDC (7 decimals)
 // Mainnet price ceiling (raw units) to catch typos. Default 10_000_000 = 1 USDC.
 const MAX_PRICE_UNITS = BigInt(process.env.MAX_PRICE_UNITS ?? "10000000");
+// Every price the server can charge, by environment variable name.
+const PRICES: Record<string, string> = { PRICE_UNITS, ...coinPriceSettings() };
 // The vault is unaudited. On mainnet, paying a C... vault needs explicit opt-in.
 const ALLOW_UNAUDITED_VAULT = process.env.ALLOW_UNAUDITED_VAULT === "yes";
 
@@ -76,7 +78,7 @@ async function checkPayTo() {
 
 // Pure configuration checks (no network): mistakes here are permanent, so exit at once.
 function checkConfig() {
-  if (!/^[1-9][0-9]*$/.test(PRICE_UNITS)) throw new PermanentStartupError(`PRICE_UNITS must be a positive integer, got "${PRICE_UNITS}"`);
+  for (const [name, raw] of Object.entries(PRICES)) checkPriceUnits(name, raw);
   if (!FACILITATOR) throw new PermanentStartupError("Set FACILITATOR_URL");
   if (FACILITATOR.includes("x402.org") && MAINNET) {
     throw new PermanentStartupError("x402.org/facilitator is testnet-only. Use https://channels.openzeppelin.com/x402 for mainnet.");
@@ -85,9 +87,7 @@ function checkConfig() {
   if (FACILITATOR.startsWith("https://channels.openzeppelin.com") && !FACILITATOR_KEY) {
     throw new PermanentStartupError("Mainnet facilitator needs FACILITATOR_API_KEY (generate at https://channels.openzeppelin.com/gen).");
   }
-  if (BigInt(PRICE_UNITS) > MAX_PRICE_UNITS) {
-    throw new PermanentStartupError(`PRICE_UNITS ${PRICE_UNITS} is above MAX_PRICE_UNITS ${MAX_PRICE_UNITS}. Raise MAX_PRICE_UNITS if intended.`);
-  }
+  for (const [name, raw] of Object.entries(PRICES)) checkPriceUnits(name, raw, MAX_PRICE_UNITS);
   if (StrKey.isValidContract(PAY_TO) && !ALLOW_UNAUDITED_VAULT) {
     throw new PermanentStartupError(
       "PAY_TO is a contract on mainnet, but the Payment Vault is unaudited. " +

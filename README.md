@@ -94,7 +94,7 @@ Safety checks at startup (the server refuses to start if any fail):
 - The testnet-only `x402.org` facilitator is rejected on Mainnet.
 - `PAY_TO` exists on Mainnet: a `G…` wallet must hold a Circle USDC trustline; a `C…` contract must be deployed.
 - Because the vault is unaudited, a `C…` `PAY_TO` on Mainnet also needs `ALLOW_UNAUDITED_VAULT=yes`. Recommended until the audit: pay a `G…` wallet you control.
-- `PRICE_UNITS` must be a positive integer at or below `MAX_PRICE_UNITS` (default 1 USDC).
+- `PRICE_UNITS` and each `COIN_PRICE_*` must be a positive integer at or below `MAX_PRICE_UNITS` (default 1 USDC).
 
 Railway variables for Mainnet:
 ```

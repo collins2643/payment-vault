@@ -13,6 +13,10 @@ export const COIN_PRICES = {
   scenario: process.env.COIN_PRICE_SCENARIO ?? "50000", // 0.005 USDC
 };
 
+/** Coin prices keyed by environment variable name, for the startup checks in server.ts. */
+export const coinPriceSettings = (): Record<string, string> =>
+  Object.fromEntries(Object.entries(COIN_PRICES).map(([k, v]) => [`COIN_PRICE_${k.toUpperCase()}`, v]));
+
 const ROUTES = {
   melt: { path: "/coins/melt", description: "Wheat cent copper melt value from live copper spot" },
   bulk: { path: "/coins/bulk", description: "Wheat cent bulk price observations and channel medians" },
