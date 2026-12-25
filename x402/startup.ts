@@ -8,6 +8,17 @@ export class PermanentStartupError extends Error {
   override name = "PermanentStartupError";
 }
 
+/**
+ * Reject a price setting that is not a positive integer of raw USDC units, or that is above
+ * `max` when a ceiling is given. `name` is the environment variable, so the error says what to fix.
+ */
+export function checkPriceUnits(name: string, raw: string, max?: bigint): void {
+  if (!/^[1-9][0-9]*$/.test(raw)) throw new PermanentStartupError(`${name} must be a positive integer, got "${raw}"`);
+  if (max !== undefined && BigInt(raw) > max) {
+    throw new PermanentStartupError(`${name} ${raw} is above MAX_PRICE_UNITS ${max}. Raise MAX_PRICE_UNITS if intended.`);
+  }
+}
+
 export interface RetryOptions {
   /** Total attempts, including the first. */
   attempts?: number;

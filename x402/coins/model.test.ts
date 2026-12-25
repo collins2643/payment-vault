@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import express from "express";
 import { bulk, cagr, COINS_PER_LB, findKeyDate, keyDateView, melt, meltCents, projectBulk, PRESETS, scenario } from "./model.ts";
-import { coinPaidRoutes, coinRouter, COIN_PRICES } from "./routes.ts";
+import { coinPaidRoutes, coinPriceSettings, coinRouter, COIN_PRICES } from "./routes.ts";
 
 test("melt value per coin matches 3.11 g x 95% copper", () => {
   // 3.11 * 0.95 / 453.592 lb copper; at $6.55/lb that is ~4.27 cents
@@ -66,4 +66,13 @@ test("handlers: 200 on valid input, 400 on bad input (unpaid router)", async () 
     const cat = await (await fetch(`${base}/coins`)).json();
     assert.equal(cat.routes["/coins/scenario"].priceUsdc, 0.005);
   } finally { srv.close(); }
+});
+
+test("startup price checks cover every coin price", () => {
+  assert.deepEqual(coinPriceSettings(), {
+    COIN_PRICE_MELT: COIN_PRICES.melt,
+    COIN_PRICE_BULK: COIN_PRICES.bulk,
+    COIN_PRICE_KEYDATES: COIN_PRICES.keydates,
+    COIN_PRICE_SCENARIO: COIN_PRICES.scenario,
+  });
 });

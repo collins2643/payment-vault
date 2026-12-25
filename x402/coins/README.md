@@ -10,7 +10,7 @@ Paid x402 routes for 1909–1958 Lincoln wheat cents, served by the same Express
 | `GET /coins/keydates` | 0.002 USDC | Fine-12 history since 1958, grade ladder, CAGR (1909-S VDB, 1914-D, 1931-S, 1909-S, 1922 No D, 1955 DDO) |
 | `GET /coins/scenario` | 0.005 USDC | Bulk and key-date projections: custom inputs plus boom / base / liquidation presets |
 
-Prices are set with `COIN_PRICE_*` env vars (see `.env.example`).
+Prices are set with `COIN_PRICE_*` env vars (see `.env.example`), in raw USDC units. The server refuses to start if one is not a positive integer or, on Mainnet, is above `MAX_PRICE_UNITS` (default 1 USDC).
 
 ## Parameters
 
