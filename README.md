@@ -83,7 +83,7 @@ Not audited. Test on testnet before using real money, and keep the owner key saf
 - `demo/pay.mjs` — paying x402 client for the Testnet demo. Run: `cd demo && npm install && PAYER_SECRET=$(stellar keys show demo-payer) node pay.mjs 3` (secret comes from the environment only)
 - `docs/MAINNET-CHECKLIST.md` — steps before accepting real payments
 ### Reviewer demo page
-`GET /` serves a one-page demo: live vault balance and owner (read from Stellar RPC), recent settlements and on-chain evidence with stellar.expert links, and a **Pay 0.001 USDC** button. The button calls `POST /api/demo-pay`, which pays the server's own `/weather` route from `DEMO_PAYER_SECRET`, a separate low-balance Testnet wallet, and returns the HTTP status, settlement transaction and vault balance before and after. It is disabled on Mainnet and when `DEMO_PAYER_SECRET` is unset, and is capped at `DEMO_MAX_PER_HOUR` (20) overall and `DEMO_MAX_PER_IP_PER_HOUR` (3) per visitor. `GET /api/status` returns the same data as JSON. Never use the vault owner key as the demo payer.
+`GET /` serves a one-page demo: live vault balance and owner (read from Stellar RPC), recent settlements and on-chain evidence with stellar.expert links, and a **Pay 0.001 USDC** button. The button calls `POST /api/demo-pay`, which pays the server's own `/coins/melt` route from `DEMO_PAYER_SECRET`, a separate low-balance Testnet wallet, and returns the HTTP status, settlement transaction and vault balance before and after. It is disabled on Mainnet and when `DEMO_PAYER_SECRET` is unset, and is capped at `DEMO_MAX_PER_HOUR` (20) overall and `DEMO_MAX_PER_IP_PER_HOUR` (3) per visitor. `GET /api/status` returns the same data as JSON. Never use the vault owner key as the demo payer.
 
 ## Going live on Mainnet
 
@@ -94,21 +94,21 @@ Safety checks at startup (the server refuses to start if any fail):
 - The testnet-only `x402.org` facilitator is rejected on Mainnet.
 - `PAY_TO` exists on Mainnet: a `G…` wallet must hold a Circle USDC trustline; a `C…` contract must be deployed.
 - Because the vault is unaudited, a `C…` `PAY_TO` on Mainnet also needs `ALLOW_UNAUDITED_VAULT=yes`. Recommended until the audit: pay a `G…` wallet you control.
-- `PRICE_UNITS` and each `COIN_PRICE_*` must be a positive integer at or below `MAX_PRICE_UNITS` (default 1 USDC).
+- Each `COIN_PRICE_*` must be a positive integer at or below `MAX_PRICE_UNITS` (default 1 USDC).
 
 Railway variables for Mainnet:
 ```
 STELLAR_NETWORK=mainnet
 PAY_TO=G...your-wallet
 FACILITATOR_API_KEY=...
-PRICE_UNITS=100000        # 0.01 USDC
+# Prices: optional COIN_PRICE_* overrides, see x402/coins/README.md
 ```
 
 First real payment (spends real USDC; capped at 10 requests per run):
 ```
 cd demo && npm install
 STELLAR_NETWORK=mainnet PAYER_SECRET=S... node setup-trustline.mjs     # once; account needs >= 1.5 XLM
-STELLAR_NETWORK=mainnet CONFIRM_MAINNET=yes URL=https://<your-host>/weather PAYER_SECRET=S... node pay.mjs 1
+STELLAR_NETWORK=mainnet CONFIRM_MAINNET=yes URL=https://<your-host>/coins/melt PAYER_SECRET=S... node pay.mjs 1
 ```
 Each settled payment is logged by the server as `[paid] … tx=<hash>` with a stellar.expert link. Work through `docs/MAINNET-CHECKLIST.md` before opening to traffic.
 

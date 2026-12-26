@@ -21,7 +21,7 @@ Every HTTP attempt gets its own ID: the unpaid 402 challenge and a subsequent si
 
 ## Privacy and access
 
-- Only explicitly configured server-owned routes are recorded. The shipped route is `GET /weather`, normalized for Express case/trailing-slash aliases.
+- Only explicitly configured server-owned routes are recorded. The shipped routes are the paid `GET /coins/*` routes, normalized for Express case/trailing-slash aliases.
 - No payment signatures, authorization headers, cookies, API keys, signing secrets, bodies, query strings, arbitrary paths, user agents, raw errors, or IP addresses are persisted.
 - The database file has mode `0600`; newly created directories use `0700`. SQLite WAL/SHM files are also private and ignored by Git.
 - There is no public audit-history HTTP endpoint. Exports require administrator access to the server/database and include public wallet identifiers, so treat exports as private.
@@ -33,9 +33,9 @@ Use **one server replica** with its own persistent volume. Do not deploy this ch
 
 1. Attach a volume to the payment-server service, mounted at `/data`. This is the API server, not the separate facilitator.
 2. Set `AUDIT_DB_PATH=/data/payment-audit.sqlite`.
-3. Keep `STELLAR_NETWORK`, `PAY_TO`, `PRICE_UNITS`, and facilitator settings unchanged.
+3. Keep `STELLAR_NETWORK`, `PAY_TO`, `COIN_PRICE_*`, and facilitator settings unchanged.
 4. Deploy with Node **22.13 or newer**. The implementation uses built-in `node:sqlite`; Node 22 still labels this API experimental.
-5. Confirm `/health` returns 200 and a request to `/weather` without payment returns 402 plus a generated `X-Request-ID`.
+5. Confirm `/health` returns 200 and a request to `/coins/melt` without payment returns 402 plus a generated `X-Request-ID`.
 6. Export that request ID and verify `request.started` and `request.completed` with status 402.
 7. Only after separately authorizing a Testnet payment, export its transaction hash and verify the full four-event success lifecycle and the on-chain transfer.
 8. Restart/redeploy the same service with the same volume, then repeat the export to verify retention on the actual host.
@@ -125,7 +125,7 @@ This patch is based on `main`, not on PR #7's `grant-demo` branch. Both modify `
 - Install `app.use(audit.middleware)` before `paymentMiddleware`.
 - Retain `registerDemo` and its other imports/settings when resolving the server conflict.
 - Do not treat the demo's static `evidence.json` entries as newly recorded audit rows.
-- The inner paid `GET /weather` receives its own audit request ID. Linking an outer `POST /api/demo-pay` UI action requires additional trusted server-side parent/child correlation; this patch does not claim that link.
+- The inner paid `GET /coins/melt` receives its own audit request ID. Linking an outer `POST /api/demo-pay` UI action requires additional trusted server-side parent/child correlation; this patch does not claim that link.
 - Re-run the integration suite after resolving the conflict.
 
 ## Verification

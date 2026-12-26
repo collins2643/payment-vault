@@ -9,7 +9,7 @@ import { AuditStore, auditPath } from "./audit-store.ts";
 import { PermanentStartupError, checkPriceUnits, fetchTransient, withRetry } from "./startup.ts";
 import { createPaymentAudit } from "./payment-audit.ts";
 import { registerDemo, type Settlement } from "./demo.ts";
-import { coinPaidRoutes, coinPriceSettings, coinRouter } from "./coins/routes.ts";
+import { COIN_PRICES, coinPaidRoutes, coinPriceSettings, coinRouter } from "./coins/routes.ts";
 
 // ---- Settings --------------------------------------------------------------
 // STELLAR_NETWORK: "testnet" (default) or "mainnet". Also accepts "pubnet",
@@ -41,11 +41,10 @@ const OZ_MAINNET = "https://channels.openzeppelin.com/x402";
 const FACILITATOR = process.env.FACILITATOR_URL
   ?? (MAINNET ? OZ_MAINNET : "https://www.x402.org/facilitator");
 const FACILITATOR_KEY = process.env.FACILITATOR_API_KEY?.trim() || undefined;
-const PRICE_UNITS = process.env.PRICE_UNITS ?? "10000"; // 10000 = 0.001 USDC (7 decimals)
 // Mainnet price ceiling (raw units) to catch typos. Default 10_000_000 = 1 USDC.
 const MAX_PRICE_UNITS = BigInt(process.env.MAX_PRICE_UNITS ?? "10000000");
 // Every price the server can charge, by environment variable name.
-const PRICES: Record<string, string> = { PRICE_UNITS, ...coinPriceSettings() };
+const PRICES: Record<string, string> = coinPriceSettings();
 // The vault is unaudited. On mainnet, paying a C... vault needs explicit opt-in.
 const ALLOW_UNAUDITED_VAULT = process.env.ALLOW_UNAUDITED_VAULT === "yes";
 
@@ -117,7 +116,7 @@ const audit = createPaymentAudit(new AuditStore(auditPath()), {
   serviceId: process.env.RAILWAY_SERVICE_ID,
   environmentId: process.env.RAILWAY_ENVIRONMENT_ID,
   // Every paid route must be listed: settlement on an unaudited route is aborted (fail closed).
-  routes: ["GET /weather", ...Object.keys(coinPaidRoutes(NETWORK, PAY_TO, USDC))],
+  routes: Object.keys(coinPaidRoutes(NETWORK, PAY_TO, USDC)),
 });
 await checkPayTo();
 const headers = FACILITATOR_KEY ? { Authorization: `Bearer ${FACILITATOR_KEY}` } : undefined;
@@ -147,26 +146,17 @@ const app = express();
 app.set("trust proxy", true); // Railway sits behind a proxy; needed for per-visitor demo limits
 app.use(audit.middleware);
 app.use(paymentMiddleware(
-  {
-    "GET /weather": {
-      accepts: [{ scheme: "exact", network: NETWORK, payTo: PAY_TO, price: { asset: USDC, amount: PRICE_UNITS } }],
-      description: "Weather data",
-      mimeType: "application/json",
-    },
-    ...coinPaidRoutes(NETWORK, PAY_TO, USDC), // wheat cent valuation API (coins/)
-  },
+  coinPaidRoutes(NETWORK, PAY_TO, USDC), // wheat cent valuation API (coins/)
   resourceServer,
 ));
 app.get("/health", (_req, res) => res.status(audit.isHealthy() ? 200 : 503)
   .send(audit.isHealthy() ? "ok" : "audit unavailable")); // free; no health-probe database growth
-app.get("/weather", (_req, res) => res.json({ forecast: "sunny" }));
 app.use(coinRouter()); // GET /coins is free (catalog); /coins/* data routes are paid
 
 const PORT = Number(process.env.PORT ?? 4021);
 registerDemo(app, { mainnet: MAINNET, network: NETWORK, payTo: PAY_TO, usdc: USDC, rpcUrl: RPC_URL, port: PORT,
-  priceUnits: PRICE_UNITS, facilitator: FACILITATOR, settlements });
-const usd = (Number(PRICE_UNITS) / 1e7).toFixed(7).replace(/0+$/, "").replace(/\.$/, "");
+  priceUnits: COIN_PRICES.melt, facilitator: FACILITATOR, settlements });
 app.listen(PORT, () => console.log(
-  `x402 server on :${PORT} (${NETWORK}), ${usd} USDC per request, paying ${PAY_TO}` +
+  `x402 server on :${PORT} (${NETWORK}), paying ${PAY_TO}` +
   (MAINNET ? "  ** MAINNET: real money **" : ""),
 ));

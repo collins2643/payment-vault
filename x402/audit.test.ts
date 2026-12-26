@@ -36,6 +36,7 @@ async function fixture(t: TestContext, options: { remoteFailure?: boolean; unsuc
     },
   }, {
     network: NETWORK,
+    routes: ["GET /paid"],
     deploymentId: "11111111-1111-4111-8111-111111111111",
     onWriteFailure: event => { failures.push(event); },
   });
@@ -59,17 +60,17 @@ async function fixture(t: TestContext, options: { remoteFailure?: boolean; unsuc
   const app = express();
   app.use(audit.middleware);
   app.use(paymentMiddleware({
-    "GET /weather": {
+    "GET /paid": {
       accepts: [{
         scheme: "exact", network: NETWORK, payTo: VAULT,
         price: { asset: TOKEN, amount: "10000" },
       }],
-      description: "Weather data", mimeType: "application/json",
+      description: "Test data", mimeType: "application/json",
     },
   }, resource));
-  app.get("/weather", async (_req, res) => {
+  app.get("/paid", async (_req, res) => {
     if (options.slowHandlerMs) await sleep(options.slowHandlerMs);
-    if (!res.writableEnded && !res.destroyed) res.json({ forecast: "sunny" });
+    if (!res.writableEnded && !res.destroyed) res.json({ ok: true });
   });
   app.get("/health", (_req, res) => res.status(audit.isHealthy() ? 200 : 503).send("ok"));
   const server = await new Promise<ReturnType<typeof app.listen>>(resolve => {
@@ -86,9 +87,9 @@ async function fixture(t: TestContext, options: { remoteFailure?: boolean; unsuc
     scheme: "exact", network: NETWORK, amount: "10000", asset: TOKEN, payTo: VAULT,
     maxTimeoutSeconds: 300, extra: { areFeesSponsored: true },
   };
-  async function paid(tag = "default", path = "/weather", signal?: AbortSignal) {
+  async function paid(tag = "default", path = "/paid", signal?: AbortSignal) {
     const payment = {
-      x402Version: 2, resource: { url: `${url}/weather` },
+      x402Version: 2, resource: { url: `${url}/paid` },
       accepted: requirements, payload: { tag },
     };
     return fetch(`${url}${path}`, { signal, headers: {
@@ -107,9 +108,9 @@ async function fixture(t: TestContext, options: { remoteFailure?: boolean; unsuc
 
 test("real Express/x402 middleware links settlement hash to request ID and final HTTP status", async t => {
   const f = await fixture(t);
-  const response = await f.paid("one", "/weather?api_key=QUERY_SECRET_MUST_NOT_BE_LOGGED");
+  const response = await f.paid("one", "/paid?api_key=QUERY_SECRET_MUST_NOT_BE_LOGGED");
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { forecast: "sunny" });
+  assert.deepEqual(await response.json(), { ok: true });
   const requestId = response.headers.get("x-request-id")!;
   assert.match(requestId, /^[a-f0-9-]{36}$/);
   assert.notEqual(requestId, "client-spoofed-request-id");
@@ -132,7 +133,7 @@ test("real Express/x402 middleware links settlement hash to request ID and final
 
 test("unpaid requests record 402 without creating a settlement; health checks do not grow history", async t => {
   const f = await fixture(t);
-  assert.equal((await fetch(`${f.url}/weather`)).status, 402);
+  assert.equal((await fetch(`${f.url}/paid`)).status, 402);
   assert.equal((await fetch(`${f.url}/health`)).status, 200);
   const events = readAudit(f.path);
   assert.deepEqual(events.map(e => e.type), ["request.started", "request.completed"]);
@@ -208,8 +209,8 @@ test("failure to persist final HTTP status marks audit unhealthy without an unha
 
 test("route normalization audits mixed-case and trailing-slash forms accepted by Express", async t => {
   const f = await fixture(t);
-  assert.equal((await f.paid("alias", "/WeAtHeR/")).status, 200);
-  assert.equal(readAudit(f.path, { transaction: txFor("alias") })[0].route, "/weather");
+  assert.equal((await f.paid("alias", "/PaId/")).status, 200);
+  assert.equal(readAudit(f.path, { transaction: txFor("alias") })[0].route, "/paid");
 });
 
 test("repeated transaction hashes are retained, not overwritten or silently double-counted", async t => {
@@ -229,7 +230,7 @@ test("database survives close/reopen and read-only filtering preserves the lifec
     const event: AuditEvent = {
       version: 1, type: "request.started", at: new Date().toISOString(),
       requestId: "11111111-1111-4111-8111-111111111111",
-      method: "GET", route: "/weather", network: NETWORK,
+      method: "GET", route: "/paid", network: NETWORK,
     };
     store.append(event);
     store.close();
@@ -310,7 +311,7 @@ test("facilitator returning success:false never records a successful settlement"
 test("client disconnect before response records request.closed exactly once", async t => {
   const f = await fixture(t, { slowHandlerMs: 150 });
   const controller = new AbortController();
-  const pending = f.paid("disconnect", "/weather", controller.signal).catch(() => undefined);
+  const pending = f.paid("disconnect", "/paid", controller.signal).catch(() => undefined);
   await sleep(20);
   controller.abort();
   await pending;

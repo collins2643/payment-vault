@@ -91,7 +91,7 @@ export function registerDemo(app: Express, o: DemoOptions) {
 
     try {
       const before = (await vaultState(true)).balanceUnits;
-      const r = await payFetch(`http://127.0.0.1:${o.port}/weather`);
+      const r = await payFetch(`http://127.0.0.1:${o.port}/coins/melt?coins=5000`);
       const body = await r.text();
       const header = r.headers.get("PAYMENT-RESPONSE") ?? r.headers.get("X-PAYMENT-RESPONSE");
       const settle = header ? decodePaymentResponseHeader(header) : null;

@@ -1,6 +1,6 @@
 # Wheat Cent Valuation API
 
-Paid x402 routes for 1909–1958 Lincoln wheat cents, served by the same Express server as `/weather`. Payments go to `PAY_TO` (the Payment Vault) in USDC, like the other routes.
+Paid x402 routes for 1909–1958 Lincoln wheat cents. Payments go to `PAY_TO` in USDC.
 
 | Route | Price | Returns |
 |---|---|---|

@@ -25,7 +25,7 @@ const ROUTES = {
 } as const;
 
 /** Payment-middleware entries for the paid coin routes. */
-export function coinPaidRoutes(network: string, payTo: string, asset: string) {
+export function coinPaidRoutes(network: `${string}:${string}`, payTo: string, asset: string) {
   return Object.fromEntries(Object.entries(ROUTES).map(([k, r]) => [
     `GET ${r.path}`,
     {

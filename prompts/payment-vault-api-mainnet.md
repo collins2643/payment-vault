@@ -11,7 +11,6 @@ Routes (all GET, expected price per call in USDC):
 - /coins/bulk (0.001): Bulk wheat cent prices. Params: channel (dealer, auction, wholesale, retail), spot
 - /coins/keydates (0.002): Key-date value history. Params: id, spot
 - /coins/scenario (0.005): Value projections. Params: preset (boom, base, liquidation), years (1-25), holdings, spot; more in /coins
-- /weather: a fixed demo response. Never pay for it.
 
 Before each payment:
 1. Choose the cheapest route that answers the question. Check /coins first for current prices and parameters.

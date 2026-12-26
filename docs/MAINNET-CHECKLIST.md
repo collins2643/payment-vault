@@ -38,10 +38,9 @@ Scope: moving the x402 Express server and Soroban Payment Vault from testnet to 
   - `PAY_TO=<wallet G… or vault C… address>`
   - `FACILITATOR_URL=https://channels.openzeppelin.com/x402` (default on mainnet)
   - `FACILITATOR_API_KEY=<key>`
-  - `PRICE_UNITS=<raw units>`; startup refuses prices above `MAX_PRICE_UNITS` (default 1 USDC)
   - Mainnet IDs for any other enabled chain (`eip155:8453`, `solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp`, `algorand:wGHE2Pwdvd7S12BL5FaOP20EGYesN73k`), or leave their `*_PAY_TO` blank to disable them.
 - [ ] Prices reviewed in real dollars (Stellar USDC has 7 decimals: `$0.001` = 10000 units).
-- [ ] Wheat-cent API prices (`COIN_PRICE_MELT`, `COIN_PRICE_BULK`, `COIN_PRICE_KEYDATES`, `COIN_PRICE_SCENARIO`) reviewed too; startup applies the same `MAX_PRICE_UNITS` limit to each of them.
+- [ ] Wheat-cent API prices (`COIN_PRICE_MELT`, `COIN_PRICE_BULK`, `COIN_PRICE_KEYDATES`, `COIN_PRICE_SCENARIO`) reviewed; startup refuses any above `MAX_PRICE_UNITS` (default 1 USDC).
 - [ ] Railway volume attached to the x402 server at `/data` and `AUDIT_DB_PATH=/data/payment-audit.sqlite` set; the server refuses to start on Railway without it. One replica only.
 - [ ] `DEMO_PAYER_SECRET` **not** set (the demo button is disabled on mainnet regardless).
 - [ ] If using the self-hosted facilitator: `FACILITATOR_SECRET` set to a funded mainnet XLM account and `FACILITATOR_API_KEY` set on both services; `MAX_FEE_STROOPS` reviewed.
