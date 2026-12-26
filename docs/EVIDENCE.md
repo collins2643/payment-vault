@@ -25,7 +25,7 @@ client (agent / app) ──HTTP──▶ x402 server ──verify/settle──�
 | WASM SHA-256 | `0a6825847e7bba03c1fae344b56b302809184c42b7f98d5d5ee4a4e85fd68e47` |
 | Owner | [`GCNFTFXLRJOBXPNTCMQNGIZ5QRAOMCPBXFN55UMBFQX7JT6272GRDPYL`](https://stellar.expert/explorer/testnet/account/GCNFTFXLRJOBXPNTCMQNGIZ5QRAOMCPBXFN55UMBFQX7JT6272GRDPYL) |
 | Accepted asset | Circle Testnet USDC SAC `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` |
-| Price | 0.001 USDC (10,000 units) per paid request (`GET /weather`, `GET /coins/melt`, `/coins/bulk`, `/coins/keydates`, `/coins/scenario`) |
+| Price per paid request | `GET /coins/melt` and `/coins/bulk` 0.001 USDC (10,000 units), `/coins/keydates` 0.002, `/coins/scenario` 0.005. The `/weather` demo route in older records below has been removed. |
 
 ## On-chain record
 

@@ -10,7 +10,7 @@ type Options = {
   serviceId?: string;
   environmentId?: string;
   // Static server-owned route names only. Never record an arbitrary URL or query string.
-  routes?: readonly string[];
+  routes: readonly string[];
   onWriteFailure?: (record: { type: string; requestId: string | null; transaction: string | null }) => void;
 };
 type State = { base: Omit<AuditEvent, "type" | "at">; started: number; attemptId?: string };
@@ -25,7 +25,7 @@ const id = (value: unknown) =>
 
 export function createPaymentAudit(store: Pick<AuditStore, "append">, options: Options) {
   const context = new AsyncLocalStorage<State>();
-  const routes = options.routes ?? ["GET /weather"];
+  const routes = options.routes;
   let healthy = true;
   const report = options.onWriteFailure ?? ((record) => console.error(JSON.stringify(record)));
   function fail(state?: State, transaction?: string) {
